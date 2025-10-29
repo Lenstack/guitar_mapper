@@ -19,16 +19,16 @@ const (
 
 	ABS_Z = 0x02 // Whammy axis
 
-	KEY_1        = 2
-	KEY_2        = 3
-	KEY_3        = 4
-	KEY_4        = 5
-	KEY_5        = 6
-	KEY_SPACE    = 57
-	KEY_LEFTCTRL = 29
-	KEY_Z        = 44
-	KEY_X        = 45
-	KEY_BACK     = 14
+	KEY_1         = 2
+	KEY_2         = 3
+	KEY_3         = 4
+	KEY_4         = 5
+	KEY_5         = 6
+	KEY_SPACE     = 57
+	KEY_LEFTCTRL  = 29
+	KEY_Z         = 44
+	KEY_X         = 45
+	KEY_BACKSPACE = 14
 )
 
 type inputEvent struct {
@@ -67,7 +67,7 @@ var buttonMap = map[uint16]struct {
 	309: {KEY_Z, "Strum Up"},
 	312: {KEY_X, "Strum Down"},
 	311: {KEY_SPACE, "Star Power"},
-	310: {KEY_BACK, "Back"},
+	310: {KEY_BACKSPACE, "Backspace"},
 }
 
 func main() {
