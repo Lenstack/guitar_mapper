@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"syscall"
+	"time"
 )
 
 const (
@@ -114,7 +115,6 @@ func main() {
 	buf := make([]byte, eventSize*64) // buffer for batching
 
 	for {
-		// Read multiple events at once
 		n, err := f.Read(buf)
 		if err != nil {
 			log.Fatal(err)
@@ -124,6 +124,8 @@ func main() {
 			var ev inputEvent
 			binary.Read(bytes.NewReader(buf[i:i+eventSize]), binary.LittleEndian, &ev)
 
+			start := time.Now() // timestamp before handling
+
 			// Handle buttons
 			if ev.Type == EV_KEY {
 				if info, ok := buttonMap[ev.Code]; ok {
@@ -131,6 +133,7 @@ func main() {
 				}
 			}
 
+			// Handle whammy
 			if ev.Type == EV_ABS && ev.Code == ABS_Z {
 				if ev.Value > whammyOnThreshold && !whammyActive {
 					sendKey(uinput, KEY_LEFTCTRL, 1)
@@ -139,6 +142,11 @@ func main() {
 					sendKey(uinput, KEY_LEFTCTRL, 0)
 					whammyActive = false
 				}
+			}
+
+			elapsed := time.Since(start)
+			if elapsed > 50*time.Microsecond {
+				fmt.Printf("⚡ Latencia procesamiento: %d µs\n", elapsed.Microseconds())
 			}
 		}
 	}
