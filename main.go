@@ -105,8 +105,10 @@ func main() {
 	fmt.Println("✅ Dispositivo virtual creado: GuitarHero Keyboard")
 	fmt.Println("Presiona Ctrl+C para salir...")
 
+	// Whammy configuration (based on observed 0–19500 range)
 	whammyActive := false
-	whammyThreshold := int32(50)
+	whammyOnThreshold := int32(6000)  // activates when pushed about 30%
+	whammyOffThreshold := int32(4000) // releases when below this
 
 	eventSize := int(binary.Size(inputEvent{}))
 	buf := make([]byte, eventSize*64) // buffer for batching
@@ -129,12 +131,11 @@ func main() {
 				}
 			}
 
-			// Handle whammy
 			if ev.Type == EV_ABS && ev.Code == ABS_Z {
-				if ev.Value > whammyThreshold && !whammyActive {
+				if ev.Value > whammyOnThreshold && !whammyActive {
 					sendKey(uinput, KEY_LEFTCTRL, 1)
 					whammyActive = true
-				} else if ev.Value <= whammyThreshold && whammyActive {
+				} else if ev.Value < whammyOffThreshold && whammyActive {
 					sendKey(uinput, KEY_LEFTCTRL, 0)
 					whammyActive = false
 				}
