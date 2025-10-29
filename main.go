@@ -64,8 +64,8 @@ var buttonMap = map[uint16]struct {
 	306: {KEY_3, "Yellow"},
 	307: {KEY_4, "Blue"},
 	308: {KEY_5, "Orange"},
-	309: {KEY_Z, "Strum Up"},
-	312: {KEY_X, "Strum Down"},
+	312: {KEY_Z, "Strum Up"},
+	309: {KEY_X, "Strum Down"},
 	311: {KEY_SPACE, "Star Power"},
 	310: {KEY_BACKSPACE, "Backspace"},
 }
