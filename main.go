@@ -1,12 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"log"
 	"os"
 	"syscall"
-	"time"
 )
 
 const (
@@ -80,16 +80,15 @@ func main() {
 	}
 	defer f.Close()
 
-	// --- Crear dispositivo virtual ---
 	uinput, err := os.OpenFile("/dev/uinput", os.O_WRONLY|os.O_TRUNC, 0660)
 	if err != nil {
 		log.Fatal("❌ No se puede abrir /dev/uinput. Ejecuta con sudo o carga el módulo uinput.")
 	}
 	defer uinput.Close()
 
-	// Configurar el teclado virtual
+	// Configure virtual device
 	syscall.Syscall(syscall.SYS_IOCTL, uinput.Fd(), UI_SET_EVBIT, uintptr(EV_KEY))
-	for _, key := range []int{KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_SPACE, KEY_LEFTCTRL, KEY_Z, KEY_X} {
+	for _, key := range []int{KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_SPACE, KEY_LEFTCTRL, KEY_Z, KEY_X, KEY_BACKSPACE} {
 		syscall.Syscall(syscall.SYS_IOCTL, uinput.Fd(), UI_SET_KEYBIT, uintptr(key))
 	}
 
@@ -109,45 +108,50 @@ func main() {
 	whammyActive := false
 	whammyThreshold := int32(50)
 
+	eventSize := int(binary.Size(inputEvent{}))
+	buf := make([]byte, eventSize*64) // buffer for batching
+
 	for {
-		var ev inputEvent
-		err := binary.Read(f, binary.LittleEndian, &ev)
+		// Read multiple events at once
+		n, err := f.Read(buf)
 		if err != nil {
 			log.Fatal(err)
 		}
 
-		// --- Botones ---
-		if ev.Type == EV_KEY {
-			if info, ok := buttonMap[ev.Code]; ok {
-				sendKey(uinput, info.KeyCode, ev.Value)
-				state := "⬇️  PRESIONADO"
-				if ev.Value == 0 {
-					state = "⬆️  SUELTO"
-				}
-				fmt.Printf("[%s] %s\n", info.Name, state)
-			}
-		}
+		for i := 0; i+eventSize <= n; i += eventSize {
+			var ev inputEvent
+			binary.Read(bytes.NewReader(buf[i:i+eventSize]), binary.LittleEndian, &ev)
 
-		// --- Whammy ---
-		if ev.Type == EV_ABS && ev.Code == ABS_Z {
-			if ev.Value > whammyThreshold && !whammyActive {
-				sendKey(uinput, KEY_LEFTCTRL, 1)
-				fmt.Println("[Whammy] 🎚️  ACTIVADO")
-				whammyActive = true
-			} else if ev.Value <= whammyThreshold && whammyActive {
-				sendKey(uinput, KEY_LEFTCTRL, 0)
-				fmt.Println("[Whammy] 🔇 DESACTIVADO")
-				whammyActive = false
+			// Handle buttons
+			if ev.Type == EV_KEY {
+				if info, ok := buttonMap[ev.Code]; ok {
+					sendKey(uinput, info.KeyCode, ev.Value)
+				}
+			}
+
+			// Handle whammy
+			if ev.Type == EV_ABS && ev.Code == ABS_Z {
+				if ev.Value > whammyThreshold && !whammyActive {
+					sendKey(uinput, KEY_LEFTCTRL, 1)
+					whammyActive = true
+				} else if ev.Value <= whammyThreshold && whammyActive {
+					sendKey(uinput, KEY_LEFTCTRL, 0)
+					whammyActive = false
+				}
 			}
 		}
 	}
 }
 
+// sendKey writes key events to uinput with batching
 func sendKey(uinput *os.File, code int, value int32) {
-	ev := inputEvent{Type: EV_KEY, Code: uint16(code), Value: value}
-	binary.Write(uinput, binary.LittleEndian, ev)
-
-	syn := inputEvent{Type: EV_SYN}
-	binary.Write(uinput, binary.LittleEndian, syn)
-	time.Sleep(1 * time.Millisecond)
+	events := []inputEvent{
+		{Type: EV_KEY, Code: uint16(code), Value: value},
+		{Type: EV_SYN, Code: 0, Value: 0},
+	}
+	buf := new(bytes.Buffer)
+	for _, ev := range events {
+		binary.Write(buf, binary.LittleEndian, ev)
+	}
+	uinput.Write(buf.Bytes())
 }
