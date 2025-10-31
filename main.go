@@ -145,7 +145,7 @@ func main() {
 			}
 
 			elapsed := time.Since(start)
-			if elapsed > 50*time.Microsecond {
+			if elapsed > time.Microsecond {
 				fmt.Printf("⚡ Latencia procesamiento: %d µs\n", elapsed.Microseconds())
 			}
 		}
