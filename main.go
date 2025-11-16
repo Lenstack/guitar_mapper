@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -72,7 +74,7 @@ var buttonMap = map[uint16]struct {
 }
 
 func main() {
-	device := "/dev/input/event4"
+	device := getEvent()
 	fmt.Println("🎸 Leyendo eventos desde", device)
 
 	f, err := os.Open(device)
@@ -163,4 +165,13 @@ func sendKey(uinput *os.File, code int, value int32) {
 		binary.Write(buf, binary.LittleEndian, ev)
 	}
 	uinput.Write(buf.Bytes())
+}
+
+func getEvent() string {
+	cmd := exec.Command("sh", "-c", `echo /dev/input/$(grep -i "raphnet" -rl /sys/class/input/event*/device/name | sed 's/.*\(event[0-9]\+\).*/\1/')`)
+	out, err := cmd.Output()
+	if err != nil {
+		log.Fatal("No se detectó la guitarra:", err)
+	}
+	return strings.TrimSpace(string(out))
 }
